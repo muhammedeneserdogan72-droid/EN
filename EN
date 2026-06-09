@@ -1,0 +1,1233 @@
+-- Simple Cheat v12 | Black & White Edition
+-- RCtrl=Menu | Sag Tik=Aimbot | F1-F4=Kategoriler
+-- G=Mouse | H=Speed | C=Fly | U=Noclip
+-- J=3rd Person | X=Spin | V=WallBang | T=Kill Aura
+-- R=Rapid Fire | Q=MAP SIL | I=Spawn Üstüne Doğ
+-- L=Altındaki Hariç Hepsini Sil | B=Teleport | Z=Inf Ammo
+-- Aşağı Bakarken Sıkma = En Yakına Mermi Gider
+
+if getgenv().__SC then pcall(getgenv().__SCC) task.wait(0.2) end
+getgenv().__SC = true
+
+local Players = game:GetService("Players")
+local RS = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local LP = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local Mouse = LP:GetMouse()
+
+local CFG = {
+ESP=true, ESPColor={255,255,255}, Aim=true, AimColor={255,255,255},
+FOV=200, Smooth=3, FieldOfView=70,
+Speed=false, SpeedValue=32, Noclip=false,
+Fly=false, FlySpeed=60, ThirdPerson=false, ThirdPersonDist=10,
+Spin=false, SpinSpeed=10, WallBang=false,
+KillAura=false, AntiKick=true, RapidFire=false, RapidFireSpeed=5,
+MouseUnlocked=false, ESPColorIndex=1, AimColorIndex=1,
+InfAmmo=false, AutoAimDown=true, TeleportMode=false,
+}
+
+local ColorPresets = {
+{name="White",c={255,255,255}},{name="Silver",c={192,192,192}},{name="Gray",c={128,128,128}},
+{name="Light",c={220,220,220}},{name="Smoke",c={200,200,200}},{name="Ash",c={170,170,170}},
+{name="Steel",c={150,150,150}},{name="Dark",c={80,80,80}},{name="Black",c={40,40,40}},
+}
+
+local MenuOn=true local AimHold=false local Target,LockedTarget=nil,nil
+local Flying=false local FlyBV,FlyBG=nil,nil local SpinAngle=0
+local ESP_Lines={} local Draws={} local CON={} local ActiveCategory=1
+local KillAuraTarget=nil local WBActive=false local WBParts={}
+local AntiKickActive=false local RapidCon=nil
+local WBBatchCon,WBNewCon=nil,nil local WBQueue={} local WBProcessing=false
+local TeleportTarget=nil
+
+local R15={{"Head","UpperTorso"},{"UpperTorso","LowerTorso"},{"UpperTorso","LeftUpperArm"},{"LeftUpperArm","LeftLowerArm"},{"LeftLowerArm","LeftHand"},{"UpperTorso","RightUpperArm"},{"RightUpperArm","RightLowerArm"},{"RightLowerArm","RightHand"},{"LowerTorso","LeftUpperLeg"},{"LeftUpperLeg","LeftLowerLeg"},{"LeftLowerLeg","LeftFoot"},{"LowerTorso","RightUpperLeg"},{"RightUpperLeg","RightLowerLeg"},{"RightLowerLeg","RightFoot"}}
+local R6={{"Head","Torso"},{"Torso","Left Arm"},{"Torso","Right Arm"},{"Torso","Left Leg"},{"Torso","Right Leg"}}
+
+-- ═══════════════════════════════════════
+-- SIYAH-BEYAZ TEMA
+-- ═══════════════════════════════════════
+local COLORS={
+accent1=Color3.fromRGB(255,255,255),accent2=Color3.fromRGB(200,200,200),
+accent3=Color3.fromRGB(170,170,170),accent4=Color3.fromRGB(140,140,140),
+bg=Color3.fromRGB(8,8,8),bgDark=Color3.fromRGB(4,4,4),
+bgMid=Color3.fromRGB(14,14,14),bgLight=Color3.fromRGB(22,22,22),
+item=Color3.fromRGB(12,12,12),border=Color3.fromRGB(45,45,45),
+borderDim=Color3.fromRGB(28,28,28),textTitle=Color3.fromRGB(255,255,255),
+textMain=Color3.fromRGB(230,230,230),textSub=Color3.fromRGB(180,180,180),
+textDim=Color3.fromRGB(120,120,120),textKey=Color3.fromRGB(80,80,80),
+textMuted=Color3.fromRGB(50,50,50),on=Color3.fromRGB(255,255,255),
+off=Color3.fromRGB(70,70,70),onBg=Color3.fromRGB(30,30,30),
+offBg=Color3.fromRGB(15,15,15),shadow=Color3.fromRGB(0,0,0),
+danger=Color3.fromRGB(200,200,200),warning=Color3.fromRGB(220,220,220),
+gold=Color3.fromRGB(255,255,255),
+headerGrad1=Color3.fromRGB(255,255,255),headerGrad2=Color3.fromRGB(140,140,140),
+divider=Color3.fromRGB(35,35,35),highlight=Color3.fromRGB(50,50,50),
+pillOn=Color3.fromRGB(255,255,255),pillOff=Color3.fromRGB(55,55,55),
+catActive=Color3.fromRGB(255,255,255),catInactive=Color3.fromRGB(60,60,60),
+}
+
+local Categories={
+{name="Combat",key="F1",keyCode=Enum.KeyCode.F1,color=COLORS.accent1,tag="CMB"},
+{name="Visuals",key="F2",keyCode=Enum.KeyCode.F2,color=COLORS.accent2,tag="VIS"},
+{name="Movement",key="F3",keyCode=Enum.KeyCode.F3,color=COLORS.accent3,tag="MOV"},
+{name="World",key="F4",keyCode=Enum.KeyCode.F4,color=COLORS.accent4,tag="WLD"},
+}
+
+local function GetESPColor() return Color3.fromRGB(CFG.ESPColor[1],CFG.ESPColor[2],CFG.ESPColor[3]) end
+local function GetAimColor() return Color3.fromRGB(CFG.AimColor[1],CFG.AimColor[2],CFG.AimColor[3]) end
+local function W2S(p) local v,o=Camera:WorldToViewportPoint(p) return Vector2.new(v.X,v.Y),o,v.Z end
+local function Ctr() local s=Camera.ViewportSize return Vector2.new(s.X/2,s.Y/2) end
+
+local function Alive(p)
+if not p or p==LP then return false end
+local c=p.Character if not c then return false end
+local h=c:FindFirstChildWhichIsA("Humanoid")
+if not h or h.Health<=0 then return false end
+return c:FindFirstChild("HumanoidRootPart") and c:FindFirstChild("Head") and true or false
+end
+
+local function GetBones(c)
+if c:FindFirstChild("UpperTorso") then return R15 end
+if c:FindFirstChild("Torso") then return R6 end
+return nil
+end
+
+-- ═══════════════════════════════════════
+-- ANTI KICK
+-- ═══════════════════════════════════════
+local function SetupAntiKick()
+if AntiKickActive then return end AntiKickActive=true
+pcall(function() local old old=hookmetamethod(game,"__namecall",newcclosure(function(self,...) if getnamecallmethod()=="Kick" then return end return old(self,...) end)) end)
+pcall(function() LP.Kick=function() end end)
+end
+
+-- ═══════════════════════════════════════
+-- MOUSE UNLOCK
+-- ═══════════════════════════════════════
+local function ToggleMouseLock()
+CFG.MouseUnlocked=not CFG.MouseUnlocked
+if CFG.MouseUnlocked then UIS.MouseBehavior=Enum.MouseBehavior.Default UIS.MouseIconEnabled=true
+else UIS.MouseBehavior=Enum.MouseBehavior.LockCenter UIS.MouseIconEnabled=true end
+end
+
+-- ═══════════════════════════════════════
+-- SPAWN PART + TP USTE (I)
+-- ═══════════════════════════════════════
+local SpawnedPart = nil
+
+local function SpawnAndTP()
+local myChar = LP.Character
+if not myChar then return end
+local myHRP = myChar:FindFirstChild("HumanoidRootPart")
+if not myHRP then return end
+if SpawnedPart and SpawnedPart.Parent then
+pcall(function() SpawnedPart:Destroy() end)
+end
+local maxY = 500
+local myPos = myHRP.Position
+pcall(function()
+local ray = workspace:Raycast(Vector3.new(myPos.X, 50000, myPos.Z),Vector3.new(0, -100000, 0),RaycastParams.new())
+if ray then maxY = ray.Position.Y + 200 end
+end)
+local part = Instance.new("Part")
+part.Name = "_SpawnPlatform" part.Size = Vector3.new(12, 2, 12)
+part.Position = Vector3.new(myPos.X, maxY, myPos.Z)
+part.Anchored = true part.CanCollide = true
+part.Material = Enum.Material.Neon part.Color = Color3.fromRGB(255,255,255)
+part.Transparency = 0.3 part.Parent = workspace
+SpawnedPart = part
+task.wait(0.1)
+if myHRP and myHRP.Parent then
+myHRP.CFrame = CFrame.new(part.Position + Vector3.new(0, 5, 0))
+myHRP.AssemblyLinearVelocity = Vector3.zero
+myHRP.AssemblyAngularVelocity = Vector3.zero
+end
+end
+
+-- ═══════════════════════════════════════
+-- ALTINDAKI HARIC HEPSINI SIL (L)
+-- ═══════════════════════════════════════
+local function DeleteAllExceptBelow()
+local myChar = LP.Character
+if not myChar then return end
+local myHRP = myChar:FindFirstChild("HumanoidRootPart")
+if not myHRP then return end
+local myPos = myHRP.Position
+local floorPart = nil
+pcall(function()
+local params = RaycastParams.new()
+params.FilterType = Enum.RaycastFilterType.Exclude
+params.FilterDescendantsInstances = {myChar}
+local ray = workspace:Raycast(myPos, Vector3.new(0, -500, 0), params)
+if ray and ray.Instance then floorPart = ray.Instance end
+end)
+local protected = {}
+for _,p in pairs(Players:GetPlayers()) do
+if p.Character then
+for _,v in pairs(p.Character:GetDescendants()) do protected[v] = true end
+protected[p.Character] = true
+end
+end
+for _,v in pairs(Camera:GetDescendants()) do protected[v] = true end
+protected[Camera] = true
+if floorPart then protected[floorPart] = true end
+if SpawnedPart and SpawnedPart.Parent then protected[SpawnedPart] = true end
+if workspace:FindFirstChildWhichIsA("Terrain") then protected[workspace:FindFirstChildWhichIsA("Terrain")] = true end
+local toDelete = {}
+for _,obj in pairs(workspace:GetDescendants()) do
+if obj:IsA("BasePart") and not protected[obj] then
+local parentProtected = false
+local current = obj
+while current do
+if protected[current] then parentProtected = true break end
+current = current.Parent
+end
+if not parentProtected then table.insert(toDelete, obj) end
+end
+end
+local idx = 1
+local delCon
+delCon = RS.Heartbeat:Connect(function()
+local count = 0
+while idx <= #toDelete and count < 100 do
+pcall(function() if toDelete[idx] and toDelete[idx].Parent then toDelete[idx]:Destroy() end end)
+idx = idx + 1 count = count + 1
+end
+if idx > #toDelete then if delCon then pcall(function() delCon:Disconnect() end) end end
+end)
+end
+
+-- ═══════════════════════════════════════
+-- Q = TUM MAPI SIL (HERSEYI)
+-- ═══════════════════════════════════════
+local function DeleteEntireMap()
+local myChar = LP.Character
+local protected = {}
+
+text
+
+-- Oyuncu karakterlerini koru
+for _,p in pairs(Players:GetPlayers()) do
+    if p.Character then
+        for _,v in pairs(p.Character:GetDescendants()) do protected[v] = true end
+        protected[p.Character] = true
+    end
+end
+
+-- Kamerayi koru
+for _,v in pairs(Camera:GetDescendants()) do protected[v] = true end
+protected[Camera] = true
+
+-- SpawnPlatform koru
+if SpawnedPart and SpawnedPart.Parent then protected[SpawnedPart] = true end
+
+-- Terrain koru
+local terrain = workspace:FindFirstChildWhichIsA("Terrain")
+if terrain then protected[terrain] = true end
+
+-- Hepsini topla
+local toDelete = {}
+for _,obj in pairs(workspace:GetDescendants()) do
+    if obj:IsA("BasePart") and not protected[obj] then
+        local parentProtected = false
+        local current = obj
+        while current do
+            if protected[current] then parentProtected = true break end
+            current = current.Parent
+        end
+        if not parentProtected then table.insert(toDelete, obj) end
+    end
+end
+
+-- Batch sil
+local idx = 1
+local delCon
+delCon = RS.Heartbeat:Connect(function()
+    local count = 0
+    while idx <= #toDelete and count < 200 do
+        pcall(function() if toDelete[idx] and toDelete[idx].Parent then toDelete[idx]:Destroy() end end)
+        idx = idx + 1 count = count + 1
+    end
+    if idx > #toDelete then if delCon then pcall(function() delCon:Disconnect() end) end end
+end)
+end
+
+-- ═══════════════════════════════════════
+-- TELEPORT (B) - En yakin dusmana TP
+-- ═══════════════════════════════════════
+local function TeleportToNearest()
+local mc = LP.Character if not mc then return end
+local mh = mc:FindFirstChild("HumanoidRootPart") if not mh then return end
+local best, bestD = nil, math.huge
+for _,p in pairs(Players:GetPlayers()) do
+if not Alive(p) then continue end
+local h = p.Character:FindFirstChild("HumanoidRootPart") if not h then continue end
+local d = (h.Position - mh.Position).Magnitude
+if d < bestD then bestD = d best = p end
+end
+if best and best.Character then
+local th = best.Character:FindFirstChild("HumanoidRootPart")
+if th then
+mh.CFrame = th.CFrame * CFrame.new(0, 0, -5)
+mh.AssemblyLinearVelocity = Vector3.zero
+mh.AssemblyAngularVelocity = Vector3.zero
+end
+end
+end
+
+-- ═══════════════════════════════════════
+-- SINIRSIZ MERMI (INF AMMO)
+-- ═══════════════════════════════════════
+local InfAmmoCon = nil
+
+local function StartInfAmmo()
+if InfAmmoCon then return end
+InfAmmoCon = RS.Heartbeat:Connect(function()
+if not CFG.InfAmmo then return end
+local mc = LP.Character if not mc then return end
+local tool = mc:FindFirstChildWhichIsA("Tool")
+if not tool then return end
+
+text
+
+    -- Ammo degerlerini bul ve sinirsiz yap
+    pcall(function()
+        for _,v in pairs(tool:GetDescendants()) do
+            if v:IsA("NumberValue") or v:IsA("IntValue") then
+                local n = v.Name:lower()
+                if n:find("ammo") or n:find("clip") or n:find("mag") or n:find("bullet") or n:find("round") or n:find("current") then
+                    if v.Value < 999 then v.Value = 999 end
+                end
+                if n:find("reload") then v.Value = 0 end
+            end
+        end
+    end)
+
+    -- Backpack'teki toollar icin de
+    pcall(function()
+        for _,t in pairs(LP.Backpack:GetChildren()) do
+            if t:IsA("Tool") then
+                for _,v in pairs(t:GetDescendants()) do
+                    if v:IsA("NumberValue") or v:IsA("IntValue") then
+                        local n = v.Name:lower()
+                        if n:find("ammo") or n:find("clip") or n:find("mag") or n:find("bullet") or n:find("round") then
+                            if v.Value < 999 then v.Value = 999 end
+                        end
+                    end
+                end
+            end
+        end
+    end)
+end)
+end
+
+local function StopInfAmmo()
+if InfAmmoCon then pcall(function() InfAmmoCon:Disconnect() end) InfAmmoCon = nil end
+end
+
+-- ═══════════════════════════════════════
+-- ASAGI BAKARKEN SIKINCA EN YAKINA MERMI (AUTO AIM DOWN)
+-- ═══════════════════════════════════════
+local function IsLookingDown()
+local look = Camera.CFrame.LookVector
+return look.Y < -0.5 -- Asagi bakiyor
+end
+
+local function GetNearestEnemy()
+local mc = LP.Character if not mc then return nil end
+local mh = mc:FindFirstChild("HumanoidRootPart") if not mh then return nil end
+local best, bestD = nil, math.huge
+for _,p in pairs(Players:GetPlayers()) do
+if not Alive(p) then continue end
+local h = p.Character:FindFirstChild("HumanoidRootPart") if not h then continue end
+local d = (h.Position - mh.Position).Magnitude
+if d < bestD then bestD = d best = p end
+end
+return best
+end
+
+local function AutoAimDownShoot()
+if not CFG.AutoAimDown then return end
+if not IsLookingDown() then return end
+if not UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then return end
+
+text
+
+local enemy = GetNearestEnemy()
+if not enemy or not Alive(enemy) then return end
+local tc = enemy.Character
+local th = tc:FindFirstChild("Head") if not th then return end
+
+-- Kamerayi hedefe cevir
+Camera.CFrame = CFrame.lookAt(Camera.CFrame.Position, th.Position)
+
+-- Silahi ates et
+local mc = LP.Character if not mc then return end
+pcall(function()
+    local tool = mc:FindFirstChildWhichIsA("Tool")
+    if tool then
+        tool:Activate()
+        local handle = tool:FindFirstChild("Handle")
+        if handle then
+            pcall(function() firetouchinterest(handle, th, 0) end)
+            local thrp = tc:FindFirstChild("HumanoidRootPart")
+            if thrp then pcall(function() firetouchinterest(handle, thrp, 0) end) end
+            task.defer(function()
+                pcall(function() firetouchinterest(handle, th, 1) end)
+                if thrp then pcall(function() firetouchinterest(handle, thrp, 1) end) end
+            end)
+        end
+    end
+end)
+end
+
+-- ═══════════════════════════════════════
+-- FOV CIRCLES
+-- ═══════════════════════════════════════
+local FOVShadow=Drawing.new("Circle") FOVShadow.Radius=CFG.FOV+2 FOVShadow.Color=COLORS.shadow FOVShadow.Thickness=3 FOVShadow.Filled=false FOVShadow.NumSides=80 FOVShadow.Visible=true FOVShadow.Transparency=0.15 FOVShadow.ZIndex=9
+local FOVC=Drawing.new("Circle") FOVC.Radius=CFG.FOV FOVC.Color=GetAimColor() FOVC.Thickness=1.5 FOVC.Filled=false FOVC.NumSides=80 FOVC.Visible=true FOVC.Transparency=0.4 FOVC.ZIndex=10
+local FOVInner=Drawing.new("Circle") FOVInner.Radius=CFG.FOV-2 FOVInner.Color=GetAimColor() FOVInner.Thickness=0.5 FOVInner.Filled=false FOVInner.NumSides=80 FOVInner.Visible=true FOVInner.Transparency=0.08 FOVInner.ZIndex=10
+local FOVDot=Drawing.new("Circle") FOVDot.Radius=2 FOVDot.Color=GetAimColor() FOVDot.Thickness=0 FOVDot.Filled=true FOVDot.NumSides=20 FOVDot.Visible=true FOVDot.Transparency=0.6 FOVDot.ZIndex=11
+
+-- ═══════════════════════════════════════
+-- ESP
+-- ═══════════════════════════════════════
+local function MkESP(p)
+if ESP_Lines[p] then return end local l={}
+for i=1,14 do local d=Drawing.new("Line") d.Thickness=1.5 d.Color=GetESPColor() d.Visible=false d.ZIndex=5 l[i]=d end
+ESP_Lines[p]=l
+end
+local function RmESP(p)
+if not ESP_Lines[p] then return end
+for _,l in pairs(ESP_Lines[p]) do pcall(function() l:Remove() end) end ESP_Lines[p]=nil
+end
+local function UpESP(p)
+local lines=ESP_Lines[p] if not lines then return end
+if not CFG.ESP or not Alive(p) then for _,l in pairs(lines) do l.Visible=false end return end
+local c=p.Character local bones=GetBones(c)
+if not bones then for _,l in pairs(lines) do l.Visible=false end return end
+local col=GetESPColor()
+for i,l in pairs(lines) do local b=bones[i]
+if not b then l.Visible=false else
+local a,bb=c:FindFirstChild(b[1]),c:FindFirstChild(b[2])
+if a and bb then local sa,oa=W2S(a.Position) local sb,ob=W2S(bb.Position)
+if oa and ob then l.From=sa l.To=sb l.Visible=true l.Color=col l.Thickness=1.5 else l.Visible=false end
+else l.Visible=false end
+end
+end
+end
+
+-- ═══════════════════════════════════════
+-- AIMBOT
+-- ═══════════════════════════════════════
+local function DoAim()
+if not CFG.Aim or not AimHold then Target=nil LockedTarget=nil return end
+local mc=LP.Character if not mc or not mc:FindFirstChild("Head") then Target=nil LockedTarget=nil return end
+if LockedTarget and Alive(LockedTarget) then Target=LockedTarget else
+local ctr=Ctr() local best,bestD=nil,CFG.FOV
+for _,p in pairs(Players:GetPlayers()) do if not Alive(p) then continue end
+local h=p.Character and p.Character:FindFirstChild("Head") if not h then continue end
+local sp,on,z=W2S(h.Position) if not on or z<1 then continue end
+local d=(sp-ctr).Magnitude if d<bestD then bestD=d best=p end
+end LockedTarget=best Target=best
+end
+if not Target then return end local tc=Target.Character if not tc then Target=nil LockedTarget=nil return end
+local th=tc:FindFirstChild("Head") if not th then Target=nil LockedTarget=nil return end
+local hp=th.Position local hrp=tc:FindFirstChild("HumanoidRootPart")
+if hrp then local v=hrp.AssemblyLinearVelocity local d=(Camera.CFrame.Position-hp).Magnitude local t=d/400 hp=hp+Vector3.new(v.Xt0.35,0,v.Zt0.35) end
+Camera.CFrame=Camera.CFrame:Lerp(CFrame.lookAt(Camera.CFrame.Position,hp),1/math.clamp(CFG.Smooth,1,50))
+end
+
+-- ═══════════════════════════════════════
+-- KILL AURA
+-- ═══════════════════════════════════════
+local function GetNearestAlive()
+local mc=LP.Character if not mc then return nil end local mh=mc:FindFirstChild("HumanoidRootPart") if not mh then return nil end
+local best,bestD=nil,math.huge
+for _,p in pairs(Players:GetPlayers()) do if not Alive(p) then continue end
+local h=p.Character:FindFirstChild("HumanoidRootPart") if not h then continue end
+local d=(h.Position-mh.Position).Magnitude if d<bestD then bestD=d best=p end
+end return best
+end
+
+local function DoKillAura()
+if not CFG.KillAura then KillAuraTarget=nil return end
+local mc=LP.Character if not mc then return end local mh=mc:FindFirstChild("HumanoidRootPart") if not mh then return end
+local hum=mc:FindFirstChildWhichIsA("Humanoid") if not hum or hum.Health<=0 then return end
+if not KillAuraTarget or not Alive(KillAuraTarget) then KillAuraTarget=GetNearestAlive() end
+if not KillAuraTarget or not Alive(KillAuraTarget) then KillAuraTarget=nil return end
+local tc=KillAuraTarget.Character if not tc then KillAuraTarget=nil return end
+local th=tc:FindFirstChild("Head") local thrp=tc:FindFirstChild("HumanoidRootPart")
+if not th or not thrp then KillAuraTarget=nil return end
+local tp=th.Position local dir=(tp-mh.Position) if dir.Magnitude>0 then dir=dir.Unit end
+mh.CFrame=CFrame.new(tp-dir*3,tp) mh.AssemblyLinearVelocity=Vector3.zero mh.AssemblyAngularVelocity=Vector3.zero
+Camera.CFrame=CFrame.lookAt(Camera.CFrame.Position,tp)
+pcall(function() local tool=mc:FindFirstChildWhichIsA("Tool") if tool then tool:Activate()
+local handle=tool:FindFirstChild("Handle") if handle then
+pcall(function() firetouchinterest(handle,th,0) end) pcall(function() firetouchinterest(handle,thrp,0) end)
+task.defer(function() pcall(function() firetouchinterest(handle,th,1) end) pcall(function() firetouchinterest(handle,thrp,1) end) end)
+end end end)
+pcall(function() mouse1click() end)
+pcall(function() local V=game:GetService("VirtualInputManager") V:SendMouseButtonEvent(Camera.ViewportSize.X/2,Camera.ViewportSize.Y/2,0,true,game,1) task.defer(function() pcall(function() V:SendMouseButtonEvent(Camera.ViewportSize.X/2,Camera.ViewportSize.Y/2,0,false,game,1) end) end) end)
+end
+
+-- ═══════════════════════════════════════
+-- RAPID FIRE
+-- ═══════════════════════════════════════
+local function StartRapid()
+if RapidCon then return end
+RapidCon=RS.Heartbeat:Connect(function()
+if not CFG.RapidFire then return end
+if not UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then return end
+local mc=LP.Character if not mc then return end
+pcall(function() local tool=mc:FindFirstChildWhichIsA("Tool") if tool then for i=1,CFG.RapidFireSpeed do tool:Activate() end end end)
+pcall(function() for i=1,CFG.RapidFireSpeed do mouse1click() end end)
+end)
+end
+local function StopRapid() if RapidCon then pcall(function() RapidCon:Disconnect() end) RapidCon=nil end end
+
+-- ═══════════════════════════════════════
+-- SPEED / NOCLIP / FLY / 3RD / SPIN
+-- ═══════════════════════════════════════
+local function UpdateSpeed()
+if not CFG.Speed or not LP.Character then return end
+local h=LP.Character:FindFirstChildWhichIsA("Humanoid") if h then h.WalkSpeed=CFG.SpeedValue end
+end
+
+local NoclipCon=nil
+local function StartNoclip()
+if NoclipCon then return end
+NoclipCon=RS.Stepped:Connect(function()
+if not CFG.Noclip or not LP.Character then return end
+for _,p in pairs(LP.Character:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=false end end
+end)
+end
+local function StopNoclip() if NoclipCon then pcall(function() NoclipCon:Disconnect() end) NoclipCon=nil end end
+
+local function StartFly()
+if Flying then return end local c=LP.Character if not c then return end
+local hrp=c:FindFirstChild("HumanoidRootPart") if not hrp then return end Flying=true
+FlyBV=Instance.new("BodyVelocity") FlyBV.Name="_FBV" FlyBV.MaxForce=Vector3.new(1e9,1e9,1e9) FlyBV.Velocity=Vector3.zero FlyBV.Parent=hrp
+FlyBG=Instance.new("BodyGyro") FlyBG.Name="_FBG" FlyBG.MaxTorque=Vector3.new(1e9,1e9,1e9) FlyBG.D=100 FlyBG.P=50000 FlyBG.Parent=hrp
+end
+local function StopFly()
+if not Flying then return end Flying=false
+if FlyBV then pcall(function() FlyBV:Destroy() end) FlyBV=nil end
+if FlyBG then pcall(function() FlyBG:Destroy() end) FlyBG=nil end
+if LP.Character then local h=LP.Character:FindFirstChild("HumanoidRootPart")
+if h then local a=h:FindFirstChild("_FBV") if a then pcall(function() a:Destroy() end) end
+local b=h:FindFirstChild("_FBG") if b then pcall(function() b:Destroy() end) end end end
+end
+local function UpdateFly()
+if not CFG.Fly then if Flying then StopFly() end return end
+if not LP.Character then return end local hrp=LP.Character:FindFirstChild("HumanoidRootPart") if not hrp then return end
+if not Flying then StartFly() end if not FlyBV or not FlyBV.Parent then Flying=false StartFly() return end
+local dir,cf,spd=Vector3.zero,Camera.CFrame,CFG.FlySpeed
+if UIS:IsKeyDown(Enum.KeyCode.W) then dir=dir+cf.LookVector end
+if UIS:IsKeyDown(Enum.KeyCode.S) then dir=dir-cf.LookVector end
+if UIS:IsKeyDown(Enum.KeyCode.A) then dir=dir-cf.RightVector end
+if UIS:IsKeyDown(Enum.KeyCode.D) then dir=dir+cf.RightVector end
+if UIS:IsKeyDown(Enum.KeyCode.Space) then dir=dir+Vector3.yAxis end
+if UIS:IsKeyDown(Enum.KeyCode.LeftShift) then dir=dir-Vector3.yAxis end
+FlyBV.Velocity=dir.Magnitude>0 and dir.Unit*spd or Vector3.zero FlyBG.CFrame=cf
+end
+
+local function UpdateThirdPerson()
+if not LP.Character then return end local h=LP.Character:FindFirstChildWhichIsA("Humanoid")
+if not h or not CFG.ThirdPerson then return end
+h.CameraOffset=Vector3.zero LP.CameraMinZoomDistance=CFG.ThirdPersonDist LP.CameraMaxZoomDistance=CFG.ThirdPersonDist LP.CameraMode=Enum.CameraMode.Classic
+end
+local function ResetThirdPerson() pcall(function() LP.CameraMinZoomDistance=0.5 LP.CameraMaxZoomDistance=400 LP.CameraMode=Enum.CameraMode.Classic end) end
+
+local function UpdateSpin()
+if not CFG.Spin or not LP.Character then return end
+local hrp=LP.Character:FindFirstChild("HumanoidRootPart") if not hrp then return end
+SpinAngle=(SpinAngle+math.rad(CFG.SpinSpeed))%(math.pi*2)
+hrp.CFrame=CFrame.new(hrp.Position)*CFrame.Angles(0,SpinAngle,0)
+end
+
+-- ═══════════════════════════════════════
+-- WALL BANG
+-- ═══════════════════════════════════════
+local function IsPlayerPart(obj)
+for _,p in pairs(Players:GetPlayers()) do
+if p.Character and obj:IsDescendantOf(p.Character) then return true end
+end return false
+end
+
+local function WBApplyOne(obj)
+if not obj or not obj.Parent then return end
+if not obj:IsA("BasePart") then return end
+if IsPlayerPart(obj) then return end
+if WBParts[obj] then return end
+if obj:IsA("Terrain") then return end
+if obj.Transparency>=0.9 then return end
+WBParts[obj]={CanCollide=obj.CanCollide,CanQuery=obj.CanQuery,Transparency=obj.Transparency}
+obj.CanCollide=false obj.CanQuery=false
+obj.Transparency=math.clamp(obj.Transparency+0.6,0,0.85)
+end
+
+local function StartWB()
+if WBActive then return end WBActive=true WBParts={} WBProcessing=true
+WBQueue=workspace:GetDescendants()
+WBBatchCon=RS.Heartbeat:Connect(function()
+if not WBActive then return end
+if #WBQueue==0 then WBProcessing=false return end
+local count=0
+while #WBQueue>0 and count<150 do
+local obj=table.remove(WBQueue,1)
+pcall(function() WBApplyOne(obj) end)
+count=count+1
+end
+end)
+WBNewCon=workspace.DescendantAdded:Connect(function(obj)
+if not WBActive then return end
+task.defer(function() pcall(function() WBApplyOne(obj) end) end)
+end)
+end
+
+local function StopWB()
+if not WBActive then return end WBActive=false WBQueue={}
+if WBBatchCon then pcall(function() WBBatchCon:Disconnect() end) WBBatchCon=nil end
+if WBNewCon then pcall(function() WBNewCon:Disconnect() end) WBNewCon=nil end
+local restoreList={} for obj,data in pairs(WBParts) do table.insert(restoreList,{obj=obj,data=data}) end WBParts={}
+local rIdx=1 local rCon
+rCon=RS.Heartbeat:Connect(function()
+local count=0
+while rIdx<=#restoreList and count<250 do local r=restoreList[rIdx]
+pcall(function() if r.obj and r.obj.Parent then r.obj.CanCollide=r.data.CanCollide r.obj.CanQuery=r.data.CanQuery r.obj.Transparency=r.data.Transparency end end)
+rIdx=rIdx+1 count=count+1
+end
+if rIdx>#restoreList then if rCon then pcall(function() rCon:Disconnect() end) end end
+end)
+end
+
+-- ═══════════════════════════════════════
+-- GUI - PROFESYONEL SIYAH BEYAZ
+-- ═══════════════════════════════════════
+local GX,GY,GW=14,35,340
+local GUIData=nil
+
+local function MkDraw(typ,props)
+local d=Drawing.new(typ) for k,v in pairs(props) do pcall(function() d[k]=v end) end
+d.Visible=MenuOn table.insert(Draws,d) return d
+end
+local function ShowGUI(v) for _,d in pairs(Draws) do pcall(function() d.Visible=v end) end end
+
+local function BuildGUI()
+local iH=32 local iSp=1 local pad=14 local iX=GX+pad local iW=GW-pad*2
+local cy=GY local catH=38 local ac=Categories[ActiveCategory].color
+
+text
+
+-- GOLGELER - derin
+for i=1,8 do
+    MkDraw("Square",{Position=Vector2.new(GX+i*1.2,GY+i*1.2),Size=Vector2.new(GW,10),Color=COLORS.shadow,Filled=true,Transparency=0.4/i,ZIndex=40+i})
+end
+
+-- ANA PANEL
+local panelBg=MkDraw("Square",{Position=Vector2.new(GX,GY),Size=Vector2.new(GW,10),Color=COLORS.bg,Filled=true,Transparency=0.98,ZIndex=50})
+
+-- Dis cizgi - beyaz ince
+MkDraw("Square",{Position=Vector2.new(GX,GY),Size=Vector2.new(GW,10),Color=Color3.fromRGB(60,60,60),Filled=false,Thickness=1.5,ZIndex=51})
+-- Ic cizgi
+MkDraw("Square",{Position=Vector2.new(GX+2,GY+2),Size=Vector2.new(GW-4,10),Color=Color3.fromRGB(25,25,25),Filled=false,Thickness=1,ZIndex=51})
+
+-- Ust beyaz cizgi
+MkDraw("Line",{From=Vector2.new(GX,GY),To=Vector2.new(GX+GW,GY),Color=Color3.fromRGB(255,255,255),Thickness=2,ZIndex=60})
+-- Alt beyaz cizgi gradient
+MkDraw("Line",{From=Vector2.new(GX+GW*0.2,GY+2),To=Vector2.new(GX+GW*0.8,GY+2),Color=Color3.fromRGB(80,80,80),Thickness=1,ZIndex=60})
+
+-- ═══ HEADER ═══
+cy=GY+10
+-- Header bg
+MkDraw("Square",{Position=Vector2.new(GX+4,cy-2),Size=Vector2.new(GW-8,52),Color=Color3.fromRGB(3,3,3),Filled=true,Transparency=0.98,ZIndex=51})
+MkDraw("Square",{Position=Vector2.new(GX+4,cy-2),Size=Vector2.new(GW-8,52),Color=Color3.fromRGB(35,35,35),Filled=false,Thickness=1,ZIndex=52})
+
+-- Logo sol cizgi
+MkDraw("Square",{Position=Vector2.new(GX+8,cy+2),Size=Vector2.new(3,18),Color=Color3.fromRGB(255,255,255),Filled=true,ZIndex=55})
+
+-- Title
+MkDraw("Text",{Position=Vector2.new(GX+16,cy),Text="SIMPLE",Size=22,Font=Drawing.Fonts.Plex,Color=Color3.fromRGB(255,255,255),Outline=true,OutlineColor=COLORS.shadow,ZIndex=62})
+MkDraw("Text",{Position=Vector2.new(GX+93,cy),Text="CHEAT",Size=22,Font=Drawing.Fonts.Plex,Color=Color3.fromRGB(160,160,160),Outline=true,OutlineColor=COLORS.shadow,ZIndex=62})
+
+-- Version badge
+local vx=GX+GW-78
+MkDraw("Square",{Position=Vector2.new(vx,cy+1),Size=Vector2.new(60,18),Color=Color3.fromRGB(255,255,255),Filled=true,Transparency=0.08,ZIndex=55})
+MkDraw("Square",{Position=Vector2.new(vx,cy+1),Size=Vector2.new(60,18),Color=Color3.fromRGB(255,255,255),Filled=false,Thickness=1,ZIndex=56})
+MkDraw("Text",{Position=Vector2.new(vx+10,cy+3),Text="v12.0",Size=11,Font=Drawing.Fonts.Plex,Color=Color3.fromRGB(0,0,0),Outline=false,ZIndex=62})
+
+cy=cy+25
+-- Subtitle
+MkDraw("Text",{Position=Vector2.new(GX+16,cy),Text="Black & White Edition",Size=10,Font=Drawing.Fonts.Plex,Color=Color3.fromRGB(90,90,90),Outline=true,OutlineColor=COLORS.shadow,ZIndex=62})
+
+-- Mouse status
+local mlCol=CFG.MouseUnlocked and Color3.fromRGB(255,255,255) or Color3.fromRGB(70,70,70)
+MkDraw("Text",{Position=Vector2.new(GX+GW-110,cy),Text=CFG.MouseUnlocked and "[G] MOUSE: FREE" or "[G] MOUSE: LOCK",Size=9,Font=Drawing.Fonts.Plex,Color=mlCol,Outline=true,OutlineColor=COLORS.shadow,ZIndex=62})
+
+cy=cy+22
+
+-- Divider
+MkDraw("Line",{From=Vector2.new(iX,cy),To=Vector2.new(iX+iW,cy),Color=Color3.fromRGB(40,40,40),Thickness=1,ZIndex=52})
+MkDraw("Line",{From=Vector2.new(iX+iW*0.25,cy+2),To=Vector2.new(iX+iW*0.75,cy+2),Color=Color3.fromRGB(80,80,80),Thickness=1,ZIndex=52})
+cy=cy+8
+
+-- ═══ KATEGORI TABS ═══
+local catBtnW=(iW-9)/4 local catBtns={}
+for i,cat in ipairs(Categories) do
+    local bx=iX+(i-1)*(catBtnW+3) local isA=(i==ActiveCategory)
+
+    -- Tab bg
+    if isA then
+        MkDraw("Square",{Position=Vector2.new(bx,cy),Size=Vector2.new(catBtnW,catH),Color=Color3.fromRGB(25,25,25),Filled=true,Transparency=0.98,ZIndex=53})
+        MkDraw("Square",{Position=Vector2.new(bx,cy),Size=Vector2.new(catBtnW,catH),Color=Color3.fromRGB(255,255,255),Filled=false,Thickness=1.5,ZIndex=54})
+        -- Alt cizgi aktif
+        MkDraw("Line",{From=Vector2.new(bx,cy+catH),To=Vector2.new(bx+catBtnW,cy+catH),Color=Color3.fromRGB(255,255,255),Thickness=3,ZIndex=55})
+        -- Ic glow
+        MkDraw("Square",{Position=Vector2.new(bx+1,cy+1),Size=Vector2.new(catBtnW-2,catH-2),Color=Color3.fromRGB(255,255,255),Filled=true,Transparency=0.03,ZIndex=52})
+    else
+        MkDraw("Square",{Position=Vector2.new(bx,cy),Size=Vector2.new(catBtnW,catH),Color=Color3.fromRGB(10,10,10),Filled=true,Transparency=0.95,ZIndex=53})
+        MkDraw("Square",{Position=Vector2.new(bx,cy),Size=Vector2.new(catBtnW,catH),Color=Color3.fromRGB(30,30,30),Filled=false,Thickness=1,ZIndex=54})
+    end
+
+    -- Tab text
+    local tagCol = isA and Color3.fromRGB(255,255,255) or Color3.fromRGB(70,70,70)
+    local keyCol = isA and Color3.fromRGB(200,200,200) or Color3.fromRGB(45,45,45)
+    MkDraw("Text",{Position=Vector2.new(bx+catBtnW/2-#cat.tag*3.5,cy+6),Text=cat.tag,Size=12,Font=Drawing.Fonts.Plex,Color=tagCol,Outline=true,OutlineColor=COLORS.shadow,ZIndex=56})
+    MkDraw("Text",{Position=Vector2.new(bx+catBtnW/2-6,cy+22),Text=cat.key,Size=9,Font=Drawing.Fonts.Plex,Color=keyCol,Outline=true,OutlineColor=COLORS.shadow,ZIndex=56})
+    catBtns[i]={x=bx,y=cy,w=catBtnW,h=catH}
+end
+cy=cy+catH+8
+
+-- ═══ KATEGORI BASLIK ═══
+MkDraw("Square",{Position=Vector2.new(iX,cy),Size=Vector2.new(iW,26),Color=Color3.fromRGB(255,255,255),Filled=true,Transparency=0.04,ZIndex=52})
+MkDraw("Line",{From=Vector2.new(iX,cy),To=Vector2.new(iX,cy+26),Color=Color3.fromRGB(255,255,255),Thickness=4,ZIndex=53})
+MkDraw("Square",{Position=Vector2.new(iX,cy),Size=Vector2.new(iW,26),Color=Color3.fromRGB(50,50,50),Filled=false,Thickness=1,ZIndex=53})
+MkDraw("Text",{Position=Vector2.new(iX+14,cy+5),Text="▪ "..string.upper(Categories[ActiveCategory].name),Size=13,Font=Drawing.Fonts.Plex,Color=Color3.fromRGB(255,255,255),Outline=true,OutlineColor=COLORS.shadow,ZIndex=56})
+
+-- Aktif sayisi
+local activeCount=0
+for _,s in pairs({CFG.Aim,CFG.KillAura,CFG.RapidFire,CFG.ESP,CFG.ThirdPerson,CFG.Speed,CFG.Fly,CFG.Noclip,CFG.Spin,CFG.WallBang,CFG.AntiKick,CFG.InfAmmo,CFG.AutoAimDown}) do if s then activeCount=activeCount+1 end end
+MkDraw("Text",{Position=Vector2.new(iX+iW-80,cy+7),Text=activeCount.."/13 Active",Size=9,Font=Drawing.Fonts.Plex,Color=Color3.fromRGB(100,100,100),Outline=true,OutlineColor=COLORS.shadow,ZIndex=56})
+cy=cy+32
+
+local toggles,sliders,colorBtns={},{},{}
+
+-- ═══ TOGGLE ITEM ═══
+local function AddToggle(label,key,catIdx,desc)
+    if catIdx~=ActiveCategory then return end local yy=cy
+
+    -- Item bg
+    MkDraw("Square",{Position=Vector2.new(iX,yy),Size=Vector2.new(iW,iH),Color=Color3.fromRGB(10,10,10),Filled=true,Transparency=0.96,ZIndex=52})
+
+    -- Ust alt cizgiler
+    MkDraw("Line",{From=Vector2.new(iX,yy),To=Vector2.new(iX+iW,yy),Color=Color3.fromRGB(22,22,22),Thickness=1,ZIndex=53})
+    MkDraw("Line",{From=Vector2.new(iX,yy+iH),To=Vector2.new(iX+iW,yy+iH),Color=Color3.fromRGB(22,22,22),Thickness=1,ZIndex=53})
+
+    -- Sol beyaz accent
+    MkDraw("Square",{Position=Vector2.new(iX,yy),Size=Vector2.new(3,iH),Color=Color3.fromRGB(255,255,255),Filled=true,Transparency=0.5,ZIndex=54})
+
+    -- Numara
+    local tIdx=#toggles+1
+    MkDraw("Text",{Position=Vector2.new(iX+10,yy+4),Text=string.format("%02d",tIdx),Size=9,Font=Drawing.Fonts.Plex,Color=Color3.fromRGB(40,40,40),Outline=true,OutlineColor=COLORS.shadow,ZIndex=56})
+
+    -- Label
+    MkDraw("Text",{Position=Vector2.new(iX+28,yy+4),Text=label,Size=12,Font=Drawing.Fonts.Plex,Color=Color3.fromRGB(220,220,220),Outline=true,OutlineColor=COLORS.shadow,ZIndex=56})
+
+    -- Description
+    if desc~="" then
+        MkDraw("Text",{Position=Vector2.new(iX+28,yy+18),Text=desc,Size=8,Font=Drawing.Fonts.Plex,Color=Color3.fromRGB(60,60,60),Outline=true,OutlineColor=COLORS.shadow,ZIndex=56})
+    end
+
+    -- Key badge
+    if key~="" then
+        local kw=#key*6+14 local kx=iX+iW-kw-52
+        MkDraw("Square",{Position=Vector2.new(kx,yy+7),Size=Vector2.new(kw,16),Color=Color3.fromRGB(5,5,5),Filled=true,Transparency=0.95,ZIndex=55})
+        MkDraw("Square",{Position=Vector2.new(kx,yy+7),Size=Vector2.new(kw,16),Color=Color3.fromRGB(40,40,40),Filled=false,ZIndex=56})
+        MkDraw("Text",{Position=Vector2.new(kx+7,yy+8),Text=key,Size=9,Font=Drawing.Fonts.Plex,Color=Color3.fromRGB(80,80,80),Outline=true,OutlineColor=COLORS.shadow,ZIndex=57})
+    end
+
+    -- ON/OFF Pill
+    local swX=iX+iW-48
+    local pillBg=MkDraw("Square",{Position=Vector2.new(swX,yy+6),Size=Vector2.new(42,20),Color=COLORS.offBg,Filled=true,Transparency=0.9,ZIndex=55})
+    local pillBd=MkDraw("Square",{Position=Vector2.new(swX,yy+6),Size=Vector2.new(42,20),Color=COLORS.pillOff,Filled=false,Thickness=1.5,ZIndex=56})
+    local val=MkDraw("Text",{Position=Vector2.new(swX+10,yy+8),Text="OFF",Size=10,Font=Drawing.Fonts.Plex,Color=COLORS.pillOff,Outline=true,OutlineColor=COLORS.shadow,ZIndex=57})
+
+    table.insert(toggles,{val=val,pillBg=pillBg,pillBd=pillBd,x=iX,y=yy,w=iW,h=iH})
+    cy=cy+iH+iSp
+end
+
+-- ═══ SLIDER ITEM ═══
+local function AddSlider(label,keyLabel,catIdx)
+    if catIdx~=ActiveCategory then return end local yy=cy local slH=30
+
+    MkDraw("Square",{Position=Vector2.new(iX,yy),Size=Vector2.new(iW,slH),Color=Color3.fromRGB(6,6,6),Filled=true,Transparency=0.95,ZIndex=52})
+    MkDraw("Line",{From=Vector2.new(iX,yy),To=Vector2.new(iX+iW,yy),Color=Color3.fromRGB(20,20,20),Thickness=1,ZIndex=53})
+    MkDraw("Line",{From=Vector2.new(iX,yy+slH),To=Vector2.new(iX+iW,yy+slH),Color=Color3.fromRGB(20,20,20),Thickness=1,ZIndex=53})
+    MkDraw("Square",{Position=Vector2.new(iX,yy),Size=Vector2.new(2,slH),Color=Color3.fromRGB(80,80,80),Filled=true,Transparency=0.5,ZIndex=54})
+
+    MkDraw("Text",{Position=Vector2.new(iX+12,yy+8),Text=label,Size=10,Font=Drawing.Fonts.Plex,Color=Color3.fromRGB(100,100,100),Outline=true,OutlineColor=COLORS.shadow,ZIndex=56})
+
+    if keyLabel~="" then
+        MkDraw("Text",{Position=Vector2.new(iX+12+#label*5.5+8,yy+9),Text="["..keyLabel.."]",Size=8,Font=Drawing.Fonts.Plex,Color=Color3.fromRGB(45,45,45),Outline=true,OutlineColor=COLORS.shadow,ZIndex=56})
+    end
+
+    local val=MkDraw("Text",{Position=Vector2.new(iX+iW/2-12,yy+8),Text="0",Size=12,Font=Drawing.Fonts.Plex,Color=Color3.fromRGB(230,230,230),Outline=true,OutlineColor=COLORS.shadow,ZIndex=56})
+
+    -- - butonu
+    local bW,bH=30,24 local minX=iX+iW-68
+    MkDraw("Square",{Position=Vector2.new(minX,yy+3),Size=Vector2.new(bW,bH),Color=Color3.fromRGB(8,8,8),Filled=true,Transparency=0.9,ZIndex=55})
+    MkDraw("Square",{Position=Vector2.new(minX,yy+3),Size=Vector2.new(bW,bH),Color=Color3.fromRGB(100,100,100),Filled=false,Thickness=1,ZIndex=56})
+    MkDraw("Text",{Position=Vector2.new(minX+11,yy+5),Text="−",Size=14,Font=Drawing.Fonts.Plex,Color=Color3.fromRGB(150,150,150),Outline=true,OutlineColor=COLORS.shadow,ZIndex=58})
+
+    -- + butonu
+    local plusX=iX+iW-32
+    MkDraw("Square",{Position=Vector2.new(plusX,yy+3),Size=Vector2.new(bW,bH),Color=Color3.fromRGB(8,8,8),Filled=true,Transparency=0.9,ZIndex=55})
+    MkDraw("Square",{Position=Vector2.new(plusX,yy+3),Size=Vector2.new(bW,bH),Color=Color3.fromRGB(255,255,255),Filled=false,Thickness=1,ZIndex=56})
+    MkDraw("Text",{Position=Vector2.new(plusX+9,yy+5),Text="+",Size=14,Font=Drawing.Fonts.Plex,Color=Color3.fromRGB(255,255,255),Outline=true,OutlineColor=COLORS.shadow,ZIndex=58})
+
+    table.insert(sliders,{val=val,y=yy,minX=minX,plusX=plusX,btnW=bW,btnH=bH,btnY=yy+3})
+    cy=cy+slH+2
+end
+
+-- ═══ COLOR PICKER ═══
+local function AddColorPicker(label,typ,catIdx)
+    if catIdx~=ActiveCategory then return end local yy=cy local cpH=30
+
+    MkDraw("Square",{Position=Vector2.new(iX,yy),Size=Vector2.new(iW,cpH),Color=Color3.fromRGB(6,6,6),Filled=true,Transparency=0.95,ZIndex=52})
+    MkDraw("Line",{From=Vector2.new(iX,yy),To=Vector2.new(iX+iW,yy),Color=Color3.fromRGB(20,20,20),Thickness=1,ZIndex=53})
+    MkDraw("Line",{From=Vector2.new(iX,yy+cpH),To=Vector2.new(iX+iW,yy+cpH),Color=Color3.fromRGB(20,20,20),Thickness=1,ZIndex=53})
+    MkDraw("Square",{Position=Vector2.new(iX,yy),Size=Vector2.new(2,cpH),Color=Color3.fromRGB(80,80,80),Filled=true,Transparency=0.5,ZIndex=54})
+
+    MkDraw("Text",{Position=Vector2.new(iX+12,yy+8),Text=label,Size=10,Font=Drawing.Fonts.Plex,Color=Color3.fromRGB(100,100,100),Outline=true,OutlineColor=COLORS.shadow,ZIndex=56})
+
+    local curCol=typ=="aim" and GetAimColor() or GetESPColor()
+    local curIdx=typ=="aim" and CFG.AimColorIndex or CFG.ESPColorIndex
+    local curName=ColorPresets[curIdx] and ColorPresets[curIdx].name or "?"
+
+    local pvX=iX+iW/2-14
+    MkDraw("Square",{Position=Vector2.new(pvX,yy+8),Size=Vector2.new(14,14),Color=curCol,Filled=true,ZIndex=56})
+    MkDraw("Square",{Position=Vector2.new(pvX,yy+8),Size=Vector2.new(14,14),Color=Color3.fromRGB(180,180,180),Filled=false,Thickness=1,ZIndex=57})
+    MkDraw("Text",{Position=Vector2.new(pvX+18,yy+8),Text=curName,Size=10,Font=Drawing.Fonts.Plex,Color=Color3.fromRGB(200,200,200),Outline=true,OutlineColor=COLORS.shadow,ZIndex=56})
+
+    local bW,bH=30,24 local leftX=iX+iW-68
+    MkDraw("Square",{Position=Vector2.new(leftX,yy+3),Size=Vector2.new(bW,bH),Color=Color3.fromRGB(8,8,8),Filled=true,Transparency=0.95,ZIndex=55})
+    MkDraw("Square",{Position=Vector2.new(leftX,yy+3),Size=Vector2.new(bW,bH),Color=Color3.fromRGB(80,80,80),Filled=false,Thickness=1,ZIndex=56})
+    MkDraw("Text",{Position=Vector2.new(leftX+11,yy+5),Text="◀",Size=11,Font=Drawing.Fonts.Plex,Color=Color3.fromRGB(150,150,150),Outline=true,OutlineColor=COLORS.shadow,ZIndex=58})
+
+    local rightX=iX+iW-32
+    MkDraw("Square",{Position=Vector2.new(rightX,yy+3),Size=Vector2.new(bW,bH),Color=Color3.fromRGB(8,8,8),Filled=true,Transparency=0.95,ZIndex=55})
+    MkDraw("Square",{Position=Vector2.new(rightX,yy+3),Size=Vector2.new(bW,bH),Color=Color3.fromRGB(80,80,80),Filled=false,Thickness=1,ZIndex=56})
+    MkDraw("Text",{Position=Vector2.new(rightX+10,yy+5),Text="▶",Size=11,Font=Drawing.Fonts.Plex,Color=Color3.fromRGB(150,150,150),Outline=true,OutlineColor=COLORS.shadow,ZIndex=58})
+
+    table.insert(colorBtns,{typ=typ,leftX=leftX,rightX=rightX,btnW=bW,btnH=bH,btnY=yy+3})
+    cy=cy+cpH+2
+end
+
+-- ═══ SEPARATOR ═══
+local function AddSep(catIdx)
+    if catIdx~=ActiveCategory then return end cy=cy+4
+    MkDraw("Line",{From=Vector2.new(iX+40,cy),To=Vector2.new(iX+iW-40,cy),Color=Color3.fromRGB(30,30,30),Thickness=1,ZIndex=52})
+    -- Orta nokta
+    MkDraw("Circle",{Position=Vector2.new(iX+iW/2,cy),Radius=2,Color=Color3.fromRGB(80,80,80),Filled=true,NumSides=12,Transparency=0.4,ZIndex=53})
+    cy=cy+8
+end
+
+-- ═══ LABEL ═══
+local function AddLabel(text,catIdx)
+    if catIdx~=ActiveCategory then return end
+    -- Sol cizgi
+    MkDraw("Square",{Position=Vector2.new(iX+4,cy+3),Size=Vector2.new(2,8),Color=Color3.fromRGB(255,255,255),Filled=true,ZIndex=55})
+    MkDraw("Text",{Position=Vector2.new(iX+12,cy+1),Text="[ "..text.." ]",Size=10,Font=Drawing.Fonts.Plex,Color=Color3.fromRGB(255,255,255),Outline=true,OutlineColor=COLORS.shadow,ZIndex=56})
+    cy=cy+18
+end
+
+-- ═══ INFO BOX ═══
+local function AddInfoBox(label,key,desc,catIdx)
+    if catIdx~=ActiveCategory then return end local yy=cy
+
+    MkDraw("Square",{Position=Vector2.new(iX,yy),Size=Vector2.new(iW,iH),Color=Color3.fromRGB(10,10,10),Filled=true,Transparency=0.96,ZIndex=52})
+    MkDraw("Line",{From=Vector2.new(iX,yy),To=Vector2.new(iX+iW,yy),Color=Color3.fromRGB(22,22,22),Thickness=1,ZIndex=53})
+    MkDraw("Line",{From=Vector2.new(iX,yy+iH),To=Vector2.new(iX+iW,yy+iH),Color=Color3.fromRGB(22,22,22),Thickness=1,ZIndex=53})
+    -- Sol accent - farki gri
+    MkDraw("Square",{Position=Vector2.new(iX,yy),Size=Vector2.new(3,iH),Color=Color3.fromRGB(120,120,120),Filled=true,ZIndex=54})
+
+    MkDraw("Text",{Position=Vector2.new(iX+28,yy+4),Text=label,Size=12,Font=Drawing.Fonts.Plex,Color=Color3.fromRGB(200,200,200),Outline=true,OutlineColor=COLORS.shadow,ZIndex=56})
+    MkDraw("Text",{Position=Vector2.new(iX+28,yy+18),Text=desc,Size=8,Font=Drawing.Fonts.Plex,Color=Color3.fromRGB(55,55,55),Outline=true,OutlineColor=COLORS.shadow,ZIndex=56})
+
+    -- Key
+    local kw=#key*7+14 local kx=iX+iW-kw-6
+    MkDraw("Square",{Position=Vector2.new(kx,yy+7),Size=Vector2.new(kw,16),Color=Color3.fromRGB(5,5,5),Filled=true,Transparency=0.95,ZIndex=55})
+    MkDraw("Square",{Position=Vector2.new(kx,yy+7),Size=Vector2.new(kw,16),Color=Color3.fromRGB(60,60,60),Filled=false,ZIndex=56})
+    MkDraw("Text",{Position=Vector2.new(kx+7,yy+8),Text=key,Size=10,Font=Drawing.Fonts.Plex,Color=Color3.fromRGB(120,120,120),Outline=true,OutlineColor=COLORS.shadow,ZIndex=57})
+
+    cy=cy+iH+iSp
+end
+
+-- ═══════════════════════════════════════
+-- COMBAT (F1)
+-- ═══════════════════════════════════════
+AddLabel("AIMING",1)
+AddToggle("Aimbot","R.Tik",1,"Auto-lock nearest enemy head")
+AddToggle("Kill Aura","T",1,"TP + auto kill nearest enemy")
+AddToggle("Rapid Fire","R",1,"Extremely fast fire rate")
+AddToggle("Auto Aim Down","",1,"Look down + shoot = hits nearest")
+AddSep(1)
+AddLabel("AIM SETTINGS",1)
+AddSlider("FOV Radius","6/9",1)
+AddSlider("Smooth","7/8",1)
+AddSlider("Rapid Speed","",1)
+AddSep(1)
+AddLabel("COLORS",1)
+AddColorPicker("FOV Circle Color","aim",1)
+
+-- ═══════════════════════════════════════
+-- VISUALS (F2)
+-- ═══════════════════════════════════════
+AddLabel("PLAYER ESP",2)
+AddToggle("Skeleton ESP","",2,"Bone lines through walls")
+AddSep(2)
+AddLabel("CAMERA",2)
+AddToggle("3rd Person","J",2,"Third person camera view")
+AddSlider("Camera FOV","5/0",2)
+AddSlider("Cam Distance","",2)
+AddSep(2)
+AddLabel("COLORS",2)
+AddColorPicker("ESP Skeleton Color","esp",2)
+
+-- ═══════════════════════════════════════
+-- MOVEMENT (F3)
+-- ═══════════════════════════════════════
+AddLabel("LOCOMOTION",3)
+AddToggle("Speed Hack","H",3,"Walk faster than normal")
+AddToggle("Fly Mode","C",3,"Free flight everywhere")
+AddToggle("Noclip","U",3,"Pass through all walls")
+AddToggle("360 Spin","X",3,"Character spins non-stop")
+AddSep(3)
+AddLabel("VALUES",3)
+AddSlider("Speed Amount","O/P",3)
+AddSlider("Fly Speed","K/N",3)
+AddSlider("Spin Speed","",3)
+
+-- ═══════════════════════════════════════
+-- WORLD (F4)
+-- ═══════════════════════════════════════
+AddLabel("ENVIRONMENT",4)
+AddToggle("Wall Bang","V",4,"See + shoot through walls")
+AddToggle("Infinite Ammo","Z",4,"Never run out of bullets")
+AddSep(4)
+AddLabel("SECURITY",4)
+AddToggle("Anti Kick","",4,"Blocks server kick attempts")
+AddSep(4)
+AddLabel("TOOLS",4)
+AddInfoBox("Teleport","B","TP to nearest enemy player",4)
+AddInfoBox("Spawn Sky Platform","I","Creates platform at max height + TP",4)
+AddInfoBox("Nuke Entire Map","Q","Destroys ALL parts on the map",4)
+AddInfoBox("Nuke (Keep Floor)","L","Destroys all except floor under you",4)
+
+-- WB status
+if ActiveCategory==4 and WBActive then
+    MkDraw("Text",{Position=Vector2.new(iX+8,cy+2),Text=WBProcessing and "▪ WB: Loading parts..." or "▪ WB: Fully Active",Size=9,Font=Drawing.Fonts.Plex,Color=Color3.fromRGB(200,200,200),Outline=true,OutlineColor=COLORS.shadow,ZIndex=56})
+    cy=cy+14
+end
+
+-- ═══ STATUS MONITOR ═══
+cy=cy+6
+MkDraw("Line",{From=Vector2.new(iX,cy),To=Vector2.new(iX+iW,cy),Color=Color3.fromRGB(35,35,35),Thickness=1,ZIndex=52})
+MkDraw("Line",{From=Vector2.new(iX+iW*0.25,cy+2),To=Vector2.new(iX+iW*0.75,cy+2),Color=Color3.fromRGB(60,60,60),Thickness=1,ZIndex=52})
+cy=cy+8
+
+local stH=76
+MkDraw("Square",{Position=Vector2.new(iX,cy),Size=Vector2.new(iW,stH),Color=Color3.fromRGB(4,4,4),Filled=true,Transparency=0.96,ZIndex=52})
+MkDraw("Square",{Position=Vector2.new(iX,cy),Size=Vector2.new(iW,stH),Color=Color3.fromRGB(30,30,30),Filled=false,Thickness=1,ZIndex=53})
+-- Sol beyaz cizgi
+MkDraw("Square",{Position=Vector2.new(iX,cy),Size=Vector2.new(3,stH),Color=Color3.fromRGB(255,255,255),Filled=true,Transparency=0.6,ZIndex=54})
+-- Header
+MkDraw("Square",{Position=Vector2.new(iX+3,cy),Size=Vector2.new(iW-3,16),Color=Color3.fromRGB(255,255,255),Filled=true,Transparency=0.04,ZIndex=52})
+MkDraw("Text",{Position=Vector2.new(iX+10,cy+2),Text="▪ STATUS MONITOR",Size=10,Font=Drawing.Fonts.Plex,Color=Color3.fromRGB(255,255,255),Outline=true,OutlineColor=COLORS.shadow,ZIndex=56})
+
+local tgtTxt=MkDraw("Text",{Position=Vector2.new(iX+10,cy+20),Text="[AIM] ---",Size=10,Font=Drawing.Fonts.Plex,Color=Color3.fromRGB(80,80,80),Outline=true,OutlineColor=COLORS.shadow,ZIndex=56})
+local distTxt=MkDraw("Text",{Position=Vector2.new(iX+10,cy+33),Text="[DST] ---",Size=9,Font=Drawing.Fonts.Plex,Color=Color3.fromRGB(60,60,60),Outline=true,OutlineColor=COLORS.shadow,ZIndex=56})
+local kaTxt=MkDraw("Text",{Position=Vector2.new(iX+10,cy+46),Text="[KA]  Inactive",Size=9,Font=Drawing.Fonts.Plex,Color=Color3.fromRGB(60,60,60),Outline=true,OutlineColor=COLORS.shadow,ZIndex=56})
+local fpsTxt=MkDraw("Text",{Position=Vector2.new(iX+10,cy+59),Text="[SYS] Players: 0",Size=8,Font=Drawing.Fonts.Plex,Color=Color3.fromRGB(50,50,50),Outline=true,OutlineColor=COLORS.shadow,ZIndex=56})
+cy=cy+stH+6
+
+-- ═══ FOOTER ═══
+MkDraw("Line",{From=Vector2.new(iX,cy),To=Vector2.new(iX+iW,cy),Color=Color3.fromRGB(25,25,25),Thickness=1,ZIndex=52})
+cy=cy+5
+MkDraw("Text",{Position=Vector2.new(iX+6,cy),Text="F1-F4=Tab  RCtrl=Menu  G=Mouse  B=TP  Z=InfAmmo",Size=8,Font=Drawing.Fonts.Plex,Color=Color3.fromRGB(40,40,40),Outline=true,OutlineColor=COLORS.shadow,ZIndex=56})
+cy=cy+11
+MkDraw("Text",{Position=Vector2.new(iX+6,cy),Text="H=Spd C=Fly U=Nc J=3rd X=Spin V=WB T=KA R=Rapid Q=Nuke",Size=8,Font=Drawing.Fonts.Plex,Color=Color3.fromRGB(40,40,40),Outline=true,OutlineColor=COLORS.shadow,ZIndex=56})
+cy=cy+11
+MkDraw("Text",{Position=Vector2.new(iX+6,cy),Text="Look Down + Shoot = Auto hits nearest enemy",Size=8,Font=Drawing.Fonts.Plex,Color=Color3.fromRGB(55,55,55),Outline=true,OutlineColor=COLORS.shadow,ZIndex=56})
+cy=cy+14
+
+-- Alt beyaz cizgi
+MkDraw("Line",{From=Vector2.new(GX,cy),To=Vector2.new(GX+GW,cy),Color=Color3.fromRGB(255,255,255),Thickness=2,ZIndex=60})
+MkDraw("Line",{From=Vector2.new(GX+GW*0.2,cy+2),To=Vector2.new(GX+GW*0.8,cy+2),Color=Color3.fromRGB(60,60,60),Thickness=1,ZIndex=60})
+
+local totalH=cy-GY+5
+panelBg.Size=Vector2.new(GW,totalH)
+
+-- Shadow ve border boyutlarini ayarla (ilk drawlar)
+for i=1,8 do if Draws[i] then Draws[i].Size=Vector2.new(GW,totalH) end end
+if Draws[9] then Draws[9].Size=Vector2.new(GW,totalH) end
+if Draws[10] then Draws[10].Size=Vector2.new(GW-4,totalH-4) end
+
+return {toggles=toggles,sliders=sliders,colorBtns=colorBtns,catBtns=catBtns,tgtTxt=tgtTxt,distTxt=distTxt,kaTxt=kaTxt,fpsTxt=fpsTxt}
+end
+
+local function RebuildGUI()
+for _,d in pairs(Draws) do pcall(function() d:Remove() end) end Draws={}
+GUIData=BuildGUI() ShowGUI(MenuOn)
+end
+
+GUIData=BuildGUI()
+if CFG.AntiKick then SetupAntiKick() end
+
+-- ═══════════════════════════════════════
+-- GUI UPDATE
+-- ═══════════════════════════════════════
+local function UpdGUI()
+if not GUIData then return end
+local stateMap={}
+if ActiveCategory==1 then stateMap={CFG.Aim,CFG.KillAura,CFG.RapidFire,CFG.AutoAimDown}
+elseif ActiveCategory==2 then stateMap={CFG.ESP,CFG.ThirdPerson}
+elseif ActiveCategory==3 then stateMap={CFG.Speed,CFG.Fly,CFG.Noclip,CFG.Spin}
+elseif ActiveCategory==4 then stateMap={CFG.WallBang,CFG.InfAmmo,CFG.AntiKick} end
+
+text
+
+for i,t in ipairs(GUIData.toggles) do if stateMap[i]~=nil then local isOn=stateMap[i]
+    t.val.Text=isOn and "ON" or "OFF"
+    t.val.Color=isOn and Color3.fromRGB(255,255,255) or Color3.fromRGB(55,55,55)
+    pcall(function()
+        t.pillBg.Color=isOn and Color3.fromRGB(30,30,30) or Color3.fromRGB(10,10,10)
+        t.pillBd.Color=isOn and Color3.fromRGB(255,255,255) or Color3.fromRGB(40,40,40)
+    end)
+end end
+
+local sliderMap={}
+if ActiveCategory==1 then sliderMap={tostring(math.floor(CFG.FOV)),tostring(CFG.Smooth),tostring(CFG.RapidFireSpeed)}
+elseif ActiveCategory==2 then sliderMap={tostring(math.floor(CFG.FieldOfView)),tostring(math.floor(CFG.ThirdPersonDist))}
+elseif ActiveCategory==3 then sliderMap={tostring(math.floor(CFG.SpeedValue)),tostring(math.floor(CFG.FlySpeed)),tostring(math.floor(CFG.SpinSpeed))} end
+for i,s in ipairs(GUIData.sliders) do if sliderMap[i] then s.val.Text=sliderMap[i] end end
+
+if Target and Target.Parent and Target.Character then
+    GUIData.tgtTxt.Text="[AIM] "..Target.Name.." ◀ LOCKED" GUIData.tgtTxt.Color=Color3.fromRGB(255,255,255)
+    local th=Target.Character:FindFirstChild("Head")
+    if th and LP.Character and LP.Character:FindFirstChild("Head") then
+        GUIData.distTxt.Text="[DST] "..math.floor((th.Position-LP.Character.Head.Position).Magnitude).." studs"
+        GUIData.distTxt.Color=Color3.fromRGB(150,150,150)
+    end
+else
+    GUIData.tgtTxt.Text="[AIM] ---" GUIData.tgtTxt.Color=Color3.fromRGB(60,60,60)
+    GUIData.distTxt.Text="[DST] ---" GUIData.distTxt.Color=Color3.fromRGB(50,50,50)
+end
+
+if CFG.KillAura and KillAuraTarget and Alive(KillAuraTarget) then
+    GUIData.kaTxt.Text="[KA]  Rushing: "..KillAuraTarget.Name GUIData.kaTxt.Color=Color3.fromRGB(200,200,200)
+else
+    GUIData.kaTxt.Text="[KA]  "..(CFG.KillAura and "Searching..." or "Inactive") GUIData.kaTxt.Color=Color3.fromRGB(60,60,60)
+end
+
+local extras={}
+if CFG.WallBang then table.insert(extras,"WB") end
+if CFG.AntiKick then table.insert(extras,"AK") end
+if CFG.RapidFire then table.insert(extras,"RF") end
+if CFG.InfAmmo then table.insert(extras,"∞") end
+if CFG.AutoAimDown then table.insert(extras,"AD") end
+GUIData.fpsTxt.Text="[SYS] "..#Players:GetPlayers().." Players"..(#extras>0 and " | "..table.concat(extras," ") or "")
+end
+
+-- ═══════════════════════════════════════
+-- TIKLANMA
+-- ═══════════════════════════════════════
+local function InR(mx,my,rx,ry,rw,rh) return mx>=rx and mx<=rx+rw and my>=ry and my<=ry+rh end
+
+local function Click(mx,my)
+if not MenuOn then return end
+
+text
+
+-- Kategori tablar
+if GUIData.catBtns then for i,btn in ipairs(GUIData.catBtns) do
+    if InR(mx,my,btn.x,btn.y,btn.w,btn.h) then if ActiveCategory~=i then ActiveCategory=i RebuildGUI() end return end
+end end
+
+-- Togglelar
+local toggleFns={}
+if ActiveCategory==1 then toggleFns={
+    function() CFG.Aim=not CFG.Aim FOVC.Visible=CFG.Aim FOVShadow.Visible=CFG.Aim FOVInner.Visible=CFG.Aim FOVDot.Visible=CFG.Aim end,
+    function() CFG.KillAura=not CFG.KillAura if not CFG.KillAura then KillAuraTarget=nil end end,
+    function() CFG.RapidFire=not CFG.RapidFire if CFG.RapidFire then StartRapid() else StopRapid() end end,
+    function() CFG.AutoAimDown=not CFG.AutoAimDown end,
+}
+elseif ActiveCategory==2 then toggleFns={
+    function() CFG.ESP=not CFG.ESP end,
+    function() CFG.ThirdPerson=not CFG.ThirdPerson if not CFG.ThirdPerson then ResetThirdPerson() end end,
+}
+elseif ActiveCategory==3 then toggleFns={
+    function() CFG.Speed=not CFG.Speed if not CFG.Speed and LP.Character then local h=LP.Character:FindFirstChildWhichIsA("Humanoid") if h then h.WalkSpeed=16 end end end,
+    function() CFG.Fly=not CFG.Fly if not CFG.Fly then StopFly() end end,
+    function() CFG.Noclip=not CFG.Noclip if CFG.Noclip then StartNoclip() else StopNoclip() end end,
+    function() CFG.Spin=not CFG.Spin SpinAngle=0 end,
+}
+elseif ActiveCategory==4 then toggleFns={
+    function() CFG.WallBang=not CFG.WallBang if CFG.WallBang then StartWB() else StopWB() end end,
+    function() CFG.InfAmmo=not CFG.InfAmmo if CFG.InfAmmo then StartInfAmmo() else StopInfAmmo() end end,
+    function() CFG.AntiKick=not CFG.AntiKick if CFG.AntiKick then SetupAntiKick() end end,
+} end
+
+for i,t in ipairs(GUIData.toggles) do
+    if InR(mx,my,t.x,t.y,t.w,t.h) then if toggleFns[i] then toggleFns[i]() end return end
+end
+
+-- Sliderlar
+local sliderFns={}
+if ActiveCategory==1 then sliderFns={
+    {function() CFG.FOV=math.max(30,CFG.FOV-20) FOVC.Radius=CFG.FOV FOVShadow.Radius=CFG.FOV+2 FOVInner.Radius=math.max(CFG.FOV-2,5) end,function() CFG.FOV=math.min(500,CFG.FOV+20) FOVC.Radius=CFG.FOV FOVShadow.Radius=CFG.FOV+2 FOVInner.Radius=CFG.FOV-2 end},
+    {function() CFG.Smooth=math.max(1,CFG.Smooth-1) end,function() CFG.Smooth=math.min(30,CFG.Smooth+1) end},
+    {function() CFG.RapidFireSpeed=math.max(1,CFG.RapidFireSpeed-1) end,function() CFG.RapidFireSpeed=math.min(20,CFG.RapidFireSpeed+1) end},
+}
+elseif ActiveCategory==2 then sliderFns={
+    {function() CFG.FieldOfView=math.max(20,CFG.FieldOfView-5) end,function() CFG.FieldOfView=math.min(300,CFG.FieldOfView+5) end},
+    {function() CFG.ThirdPersonDist=math.max(2,CFG.ThirdPersonDist-2) end,function() CFG.ThirdPersonDist=math.min(50,CFG.ThirdPersonDist+2) end},
+}
+elseif ActiveCategory==3 then sliderFns={
+    {function() CFG.SpeedValue=math.max(16,CFG.SpeedValue-8) end,function() CFG.SpeedValue=math.min(300,CFG.SpeedValue+8) end},
+    {function() CFG.FlySpeed=math.max(10,CFG.FlySpeed-10) end,function() CFG.FlySpeed=math.min(500,CFG.FlySpeed+10) end},
+    {function() CFG.SpinSpeed=math.max(1,CFG.SpinSpeed-2) end,function() CFG.SpinSpeed=math.min(50,CFG.SpinSpeed+2) end},
+} end
+
+for i,s in ipairs(GUIData.sliders) do if sliderFns[i] then
+    if InR(mx,my,s.minX,s.btnY,s.btnW,s.btnH) then sliderFns[i][1]() RebuildGUI() return end
+    if InR(mx,my,s.plusX,s.btnY,s.btnW,s.btnH) then sliderFns[i][2]() RebuildGUI() return end
+end end
+
+-- Renk seciciler
+if GUIData.colorBtns then for _,cb in ipairs(GUIData.colorBtns) do
+    if InR(mx,my,cb.leftX,cb.btnY,cb.btnW,cb.btnH) then
+        if cb.typ=="aim" then CFG.AimColorIndex=CFG.AimColorIndex-1 if CFG.AimColorIndex<1 then CFG.AimColorIndex=#ColorPresets end CFG.AimColor=ColorPresets[CFG.AimColorIndex].c FOVC.Color=GetAimColor() FOVInner.Color=GetAimColor() FOVDot.Color=GetAimColor()
+        elseif cb.typ=="esp" then CFG.ESPColorIndex=CFG.ESPColorIndex-1 if CFG.ESPColorIndex<1 then CFG.ESPColorIndex=#ColorPresets end CFG.ESPColor=ColorPresets[CFG.ESPColorIndex].c end
+        RebuildGUI() return end
+    if InR(mx,my,cb.rightX,cb.btnY,cb.btnW,cb.btnH) then
+        if cb.typ=="aim" then CFG.AimColorIndex=CFG.AimColorIndex+1 if CFG.AimColorIndex>#ColorPresets then CFG.AimColorIndex=1 end CFG.AimColor=ColorPresets[CFG.AimColorIndex].c FOVC.Color=GetAimColor() FOVInner.Color=GetAimColor() FOVDot.Color=GetAimColor()
+        elseif cb.typ=="esp" then CFG.ESPColorIndex=CFG.ESPColorIndex+1 if CFG.ESPColorIndex>#ColorPresets then CFG.ESPColorIndex=1 end CFG.ESPColor=ColorPresets[CFG.ESPColorIndex].c end
+        RebuildGUI() return end
+end end
+end
+
+-- ═══════════════════════════════════════
+-- INPUT
+-- ═══════════════════════════════════════
+CON[#CON+1]=UIS.InputBegan:Connect(function(inp,gp)
+if inp.UserInputType==Enum.UserInputType.MouseButton2 then AimHold=true end
+if inp.UserInputType==Enum.UserInputType.MouseButton1 and not gp then local m=UIS:GetMouseLocation() Click(m.X,m.Y) end
+if gp then return end local kc=inp.KeyCode
+
+text
+
+for i,cat in ipairs(Categories) do if kc==cat.keyCode then if ActiveCategory~=i then ActiveCategory=i RebuildGUI() end return end end
+
+if kc==Enum.KeyCode.RightControl then MenuOn=not MenuOn ShowGUI(MenuOn) end
+if kc==Enum.KeyCode.G then ToggleMouseLock() RebuildGUI() end
+if kc==Enum.KeyCode.H then CFG.Speed=not CFG.Speed if not CFG.Speed and LP.Character then local h=LP.Character:FindFirstChildWhichIsA("Humanoid") if h then h.WalkSpeed=16 end end end
+if kc==Enum.KeyCode.C then CFG.Fly=not CFG.Fly if not CFG.Fly then StopFly() end end
+if kc==Enum.KeyCode.U then CFG.Noclip=not CFG.Noclip if CFG.Noclip then StartNoclip() else StopNoclip() end end
+if kc==Enum.KeyCode.J then CFG.ThirdPerson=not CFG.ThirdPerson if not CFG.ThirdPerson then ResetThirdPerson() end end
+if kc==Enum.KeyCode.X then CFG.Spin=not CFG.Spin SpinAngle=0 end
+if kc==Enum.KeyCode.V then CFG.WallBang=not CFG.WallBang if CFG.WallBang then StartWB() else StopWB() end end
+if kc==Enum.KeyCode.T then CFG.KillAura=not CFG.KillAura if not CFG.KillAura then KillAuraTarget=nil end end
+if kc==Enum.KeyCode.R then CFG.RapidFire=not CFG.RapidFire if CFG.RapidFire then StartRapid() else StopRapid() end end
+
+-- Z = Infinite Ammo
+if kc==Enum.KeyCode.Z then CFG.InfAmmo=not CFG.InfAmmo if CFG.InfAmmo then StartInfAmmo() else StopInfAmmo() end end
+
+-- B = Teleport
+if kc==Enum.KeyCode.B then TeleportToNearest() end
+
+-- Q = TUM MAPI SIL
+if kc==Enum.KeyCode.Q then DeleteEntireMap() end
+
+-- I = Gokyuzu platform + TP
+if kc==Enum.KeyCode.I then SpawnAndTP() end
+
+-- L = Altindaki haric sil
+if kc==Enum.KeyCode.L then DeleteAllExceptBelow() end
+
+if kc==Enum.KeyCode.O then CFG.SpeedValue=math.max(16,CFG.SpeedValue-8) end
+if kc==Enum.KeyCode.P then CFG.SpeedValue=math.min(300,CFG.SpeedValue+8) end
+if kc==Enum.KeyCode.K then CFG.FlySpeed=math.max(10,CFG.FlySpeed-10) end
+if kc==Enum.KeyCode.N then CFG.FlySpeed=math.min(500,CFG.FlySpeed+10) end
+if kc==Enum.KeyCode.Six then CFG.FOV=math.max(30,CFG.FOV-20) FOVC.Radius=CFG.FOV FOVShadow.Radius=CFG.FOV+2 FOVInner.Radius=math.max(CFG.FOV-2,5) end
+if kc==Enum.KeyCode.Nine then CFG.FOV=math.min(500,CFG.FOV+20) FOVC.Radius=CFG.FOV FOVShadow.Radius=CFG.FOV+2 FOVInner.Radius=CFG.FOV-2 end
+if kc==Enum.KeyCode.Seven then CFG.Smooth=math.max(1,CFG.Smooth-1) end
+if kc==Enum.KeyCode.Eight then CFG.Smooth=math.min(30,CFG.Smooth+1) end
+if kc==Enum.KeyCode.Five then CFG.FieldOfView=math.max(20,CFG.FieldOfView-5) end
+if kc==Enum.KeyCode.Zero then CFG.FieldOfView=math.min(300,CFG.FieldOfView+5) end
+end)
+
+CON[#CON+1]=UIS.InputEnded:Connect(function(inp) if inp.UserInputType==Enum.UserInputType.MouseButton2 then AimHold=false Target=nil LockedTarget=nil end end)
+CON[#CON+1]=RS.RenderStepped:Connect(function() if CFG.MouseUnlocked then pcall(function() UIS.MouseBehavior=Enum.MouseBehavior.Default end) end end)
+
+-- ═══════════════════════════════════════
+-- OYUNCU SETUP
+-- ═══════════════════════════════════════
+local function Setup(p) if p==LP then return end MkESP(p) CON[#CON+1]=p.CharacterAdded:Connect(function() task.wait(0.5) RmESP(p) MkESP(p) end) end
+for _,p in pairs(Players:GetPlayers()) do Setup(p) end
+CON[#CON+1]=Players.PlayerAdded:Connect(Setup)
+CON[#CON+1]=Players.PlayerRemoving:Connect(RmESP)
+CON[#CON+1]=LP.CharacterAdded:Connect(function()
+task.wait(0.5)
+if CFG.Fly then Flying=false FlyBV=nil FlyBG=nil StartFly() end
+if CFG.Noclip then StopNoclip() StartNoclip() end
+SpinAngle=0 KillAuraTarget=nil
+if CFG.WallBang then StopWB() task.delay(1,function() if CFG.WallBang then StartWB() end end) end
+end)
+
+-- ═══════════════════════════════════════
+-- ANA DONGU
+-- ═══════════════════════════════════════
+local fc=0
+CON[#CON+1]=RS.RenderStepped:Connect(function()
+fc=fc+1 Camera=workspace.CurrentCamera Camera.FieldOfView=CFG.FieldOfView
+local c=Ctr() local aimCol=GetAimColor()
+FOVC.Position=c FOVC.Radius=CFG.FOV FOVC.Visible=CFG.Aim FOVC.Color=aimCol
+FOVShadow.Position=c FOVShadow.Radius=CFG.FOV+2 FOVShadow.Visible=CFG.Aim
+FOVInner.Position=c FOVInner.Radius=math.max(CFG.FOV-2,5) FOVInner.Visible=CFG.Aim FOVInner.Color=aimCol
+FOVDot.Position=c FOVDot.Visible=CFG.Aim FOVDot.Color=aimCol
+
+text
+
+DoAim()
+if CFG.Speed then pcall(UpdateSpeed) end
+pcall(UpdateFly)
+if CFG.ThirdPerson then pcall(UpdateThirdPerson) end
+if CFG.Spin then pcall(UpdateSpin) end
+if CFG.KillAura and fc%2==0 then pcall(DoKillAura) end
+
+-- Auto Aim Down - asagi bakarken sikinca en yakina mermi
+if CFG.AutoAimDown and fc%2==0 then pcall(AutoAimDownShoot) end
+
+for p,_ in pairs(ESP_Lines) do if p and p.Parent then UpESP(p) else RmESP(p) end end
+if fc%3==0 and MenuOn then pcall(UpdGUI) end
+end)
+
+-- ═══════════════════════════════════════
+-- TEMIZLIK
+-- ═══════════════════════════════════════
+getgenv().__SCC=function()
+StopFly() StopNoclip() ResetThirdPerson() StopWB() StopRapid() StopInfAmmo()
+CFG.Spin=false CFG.WallBang=false CFG.KillAura=false CFG.RapidFire=false CFG.InfAmmo=false KillAuraTarget=nil
+pcall(function() CFG.MouseUnlocked=false UIS.MouseBehavior=Enum.MouseBehavior.Default UIS.MouseIconEnabled=true end)
+pcall(function() if LP.Character then local h=LP.Character:FindFirstChildWhichIsA("Humanoid") if h then h.WalkSpeed=16 end end end)
+pcall(function() workspace.CurrentCamera.FieldOfView=70 end)
+if SpawnedPart and SpawnedPart.Parent then pcall(function() SpawnedPart:Destroy() end) end
+for ,c in pairs(CON) do pcall(function() c:Disconnect() end) end CON={}
+for p, in pairs(ESP_Lines) do RmESP(p) end
+pcall(function() FOVC:Remove() end) pcall(function() FOVShadow:Remove() end)
+pcall(function() FOVInner:Remove() end) pcall(function() FOVDot:Remove() end)
+for _,d in pairs(Draws) do pcall(function() d:Remove() end) end Draws={}
+getgenv().__SC=false
